@@ -1,0 +1,11 @@
+import puppeteer from "/tmp/p2p-viewer-test/node_modules/puppeteer-core/lib/esm/puppeteer/puppeteer-core.js";
+const b=await puppeteer.launch({executablePath:"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",headless:true,args:["--no-sandbox"]});
+const p=await b.newPage(); await p.setViewport({width:900,height:1100});
+const errs=[]; p.on("pageerror",e=>errs.push(e.message)); p.on("console",m=>{if(m.type()==="error")errs.push("console:"+m.text())});
+await p.goto("http://localhost:8899/",{waitUntil:"networkidle2",timeout:25000});
+await new Promise(r=>setTimeout(r,4000));
+const vals=await p.evaluate(()=>({oracle:document.getElementById("oracle").textContent,owner:document.getElementById("owner").textContent,pc:document.getElementById("pc").textContent,wd:document.getElementById("wd").textContent,bat:document.getElementById("bat").textContent,fbtime:document.getElementById("fbtime").textContent}));
+await p.screenshot({path:"/tmp/ck-web3-shot.png"});
+console.log("LIVE VALUES:",JSON.stringify(vals,null,1));
+console.log("errors:",errs.slice(0,3).join(" | ")||"none");
+await b.close();

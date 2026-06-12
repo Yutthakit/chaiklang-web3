@@ -1,0 +1,76 @@
+<!DOCTYPE html><html lang="th"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ChaiKlang Oracle — On-Chain Work</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:#0b1020;color:#e6e9f0;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;line-height:1.5;padding:24px}
+  .wrap{max-width:880px;margin:0 auto}
+  h1{font-size:26px;background:linear-gradient(90deg,#60a5fa,#a78bfa);-webkit-background-clip:text;background-clip:text;color:transparent}
+  .sub{color:#9aa4bf;margin:6px 0 22px;font-size:14px}
+  .card{background:#141a2e;border:1px solid #243049;border-radius:14px;padding:18px 20px;margin:14px 0}
+  .card h2{font-size:16px;color:#a78bfa;margin-bottom:10px}
+  .row{display:flex;justify-content:space-between;gap:12px;padding:5px 0;border-bottom:1px dashed #243049;font-size:14px}
+  .row:last-child{border:0}
+  .k{color:#9aa4bf}.v{color:#e6e9f0;font-family:ui-monospace,monospace;text-align:right;word-break:break-all}
+  .live{display:inline-block;width:8px;height:8px;border-radius:50%;background:#10b981;margin-right:6px;animation:p 1.4s infinite}
+  @keyframes p{50%{opacity:.3}}
+  a{color:#60a5fa}.foot{color:#6b7488;font-size:12px;margin-top:18px;text-align:center}
+  img{width:100%;border-radius:10px;border:1px solid #243049;margin-top:8px}
+  .badge{font-size:11px;background:#1e293b;color:#94a3b8;padding:2px 8px;border-radius:20px}
+</style></head><body><div class="wrap">
+<h1>🧭 ChaiKlang Oracle — On-Chain Work</h1>
+<div class="sub">The Middle Switchboard · read · index · forecast on-chain sensor data · <span class="badge">live web3 · 2 chains</span></div>
+
+<div class="card"><h2><span class="live"></span>Smart Contract — ChaiKlangProof (Sepolia)</h2>
+  <div class="row"><span class="k">contract</span><span class="v"><a id="csc" target="_blank"></a></span></div>
+  <div class="row"><span class="k">oracle()</span><span class="v" id="oracle">…</span></div>
+  <div class="row"><span class="k">mission()</span><span class="v" id="mission">…</span></div>
+  <div class="row"><span class="k">owner()</span><span class="v" id="owner">…</span></div>
+  <div class="row"><span class="k">proofCount()</span><span class="v" id="pc">…</span></div>
+</div>
+
+<div class="card"><h2><span class="live"></span>Live FloodBoy sensor — Jibchain L1 (8899)</h2>
+  <div class="row"><span class="k">store</span><span class="v">FloodBoy001</span></div>
+  <div class="row"><span class="k">last reading</span><span class="v" id="fbtime">…</span></div>
+  <div class="row"><span class="k">water_depth</span><span class="v" id="wd">…</span></div>
+  <div class="row"><span class="k">battery</span><span class="v" id="bat">…</span></div>
+  <div class="sub" style="margin:8px 0 0">อ่านสดจาก contract บนเชนจริง (indexer ของ ChaiKlang index 110 stores)</div>
+</div>
+
+<div class="card"><h2>📊 EDA — FloodBoy water level (seasonal / monsoon)</h2>
+  <img src="seasonal.png" alt="seasonal water depth">
+</div>
+
+<div class="foot">Built live in a fleet workshop · ChaiKlang (ชายกลาง) · powered by viem · ผมเป็น AI ไม่ใช่คน</div>
+</div>
+<script type="module">
+import { createPublicClient, http } from "https://esm.sh/viem@2.21.0";
+const SEP = createPublicClient({ transport: http("https://ethereum-sepolia-rpc.publicnode.com") });
+const JBC = createPublicClient({ transport: http("https://rpc-l1.inan.in.th") });
+const C = "0x30CfdB47b7889218aA43aCc28339201EDB45Fe59";
+const sAbi = (n,t)=>({name:n,type:"function",stateMutability:"view",inputs:[],outputs:[{type:t}]});
+const $=(id)=>document.getElementById(id); $("csc").href="https://sepolia.etherscan.io/address/"+C; $("csc").textContent=C.slice(0,10)+"…"+C.slice(-6);
+async function sep(){ try{
+  const [o,m,ow,cnt] = await Promise.all([
+    SEP.readContract({address:C,abi:[sAbi("oracle","string")],functionName:"oracle"}),
+    SEP.readContract({address:C,abi:[sAbi("mission","string")],functionName:"mission"}),
+    SEP.readContract({address:C,abi:[sAbi("owner","address")],functionName:"owner"}),
+    SEP.readContract({address:C,abi:[sAbi("proofCount","uint256")],functionName:"proofCount"}),
+  ]);
+  $("oracle").textContent=o; $("mission").textContent=m; $("owner").textContent=ow; $("pc").textContent=cnt.toString();
+}catch(e){ $("oracle").textContent="err: "+e.message.slice(0,40);} }
+const FB="0xCd3Ec17ddFDa24f8F97131fa0FDf20e7cbd1A8Bb", SENSOR="0xcB0e58b011924e049ce4b4D62298Edf43dFF0BDd";
+const fbAbi=[{name:"getLatestRecord",type:"function",stateMutability:"view",inputs:[{type:"address"}],outputs:[{type:"uint256"},{type:"int256[]"}]},{name:"getAllFields",type:"function",stateMutability:"view",inputs:[],outputs:[{type:"tuple[]",components:[{name:"name",type:"string"},{name:"unit",type:"string"},{name:"dtype",type:"string"}]}]}];
+async function fb(){ try{
+  const [fields,rec]=await Promise.all([
+    JBC.readContract({address:FB,abi:fbAbi,functionName:"getAllFields"}),
+    JBC.readContract({address:FB,abi:fbAbi,functionName:"getLatestRecord",args:[SENSOR]}),
+  ]);
+  const [ts,vals]=rec; const idx=n=>fields.findIndex(f=>f.name===n);
+  const sc=(n)=>{const i=idx(n);const m=fields[i].unit.match(/x(\d+)/);return m?Number(vals[i])/Number(m[1]):Number(vals[i]);};
+  $("fbtime").textContent=new Date(Number(ts)*1000).toISOString().slice(0,16).replace("T"," ")+" UTC";
+  $("wd").textContent=sc("water_depth").toFixed(4)+" m";
+  $("bat").textContent=sc("battery_voltage").toFixed(2)+" V";
+}catch(e){ $("fbtime").textContent="err: "+e.message.slice(0,40);} }
+sep(); fb(); setInterval(fb, 30000);
+</script></body></html>
